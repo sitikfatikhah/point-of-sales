@@ -26,6 +26,7 @@ export default function Index({ purchases, filters }) {
 
     const [filterData, setFilterData] = useState({
         search: filters?.search || "",
+        barcode: filters?.barcode || "",
         supplier: filters?.supplier || "",
         status: filters?.status || "",
         date_from: filters?.date_from || "",
@@ -47,6 +48,7 @@ export default function Index({ purchases, filters }) {
     const resetFilters = () => {
         const emptyFilters = {
             search: "",
+            barcode: "",
             supplier: "",
             status: "",
             date_from: "",
@@ -567,7 +569,7 @@ export default function Index({ purchases, filters }) {
                                                             item.description ||
                                                             "-"}
                                                     </td>
-                                                    <td className="py-2 px-3 text-right text-slate-900 dark:text-slate-100">
+                                                    <td className="py-2 px-3 text-right text-slate-900 dark:text-slate-100 w-auto ">
                                                         {Number(item.quantity) || 0}
                                                     </td>
                                                     <td className="py-2 px-3 text-right text-slate-900 dark:text-slate-100">

@@ -314,18 +314,18 @@ export default function Inventories({ products, summary, filters, categories, re
                                                 <Table.Td className="text-center">
                                                     <div className="flex flex-col items-center gap-1">
                                                         <span className="font-semibold text-slate-800 dark:text-white">
-                                                            {formatNumber(product.stock)}
+                                                            {formatNumber(product.current_stock)}
                                                         </span>
-                                                        {getStockBadge(product.stock)}
+                                                        {getStockBadge(product.current_stock)}
                                                     </div>
                                                 </Table.Td>
                                                 <Table.Td className="text-right">
                                                     <div>
                                                         <p className="font-medium text-slate-800 dark:text-white">
-                                                            {formatCurrency(product.stock * product.sell_price)}
+                                                            {formatCurrency(product.current_stock * product.sell_price)}
                                                         </p>
                                                         <p className="text-xs text-slate-500">
-                                                            Modal: {formatCurrency(product.stock * product.buy_price)}
+                                                            Modal: {formatCurrency(product.current_stock * product.last_buy_price)}
                                                         </p>
                                                     </div>
                                                 </Table.Td>
@@ -356,6 +356,8 @@ export default function Inventories({ products, summary, filters, categories, re
                                 </div>
                             )}
                         </Table.Card>
+                        {/* Pagination */}
+                        {(products?.last_page ?? 1) > 1 && <Pagination meta={products} />}
                     </div>
 
                     {/* Recent Adjustments Sidebar */}
@@ -367,7 +369,7 @@ export default function Inventories({ products, summary, filters, categories, re
                                     Penyesuaian Terbaru
                                 </h3>
                                 <span className="text-xs text-slate-500 bg-slate-100 dark:bg-slate-700 px-2 py-1 rounded-full">
-                                    Hari ini: {summary.today_adjustments}
+                                    Hari ini: {summary.today_movements}
                                 </span>
                             </div>
                             <div className="divide-y divide-slate-200 dark:divide-slate-700">
@@ -515,9 +517,9 @@ export default function Inventories({ products, summary, filters, categories, re
                                                 {/* Price Info */}
                                                 <div className="grid grid-cols-2 gap-4">
                                                     <div className="bg-slate-50 dark:bg-slate-900/50 rounded-lg p-4">
-                                                        <p className="text-sm text-slate-500 dark:text-slate-400 mb-1">Harga Beli</p>
+                                                        <p className="text-sm text-slate-500 dark:text-slate-400 mb-1">Harga Beli (Rata-rata)</p>
                                                         <p className="text-lg font-semibold text-slate-800 dark:text-white">
-                                                            {formatCurrency(productDetail.product?.buy_price)}
+                                                            {formatCurrency(productDetail.product?.last_buy_price)}
                                                         </p>
                                                     </div>
                                                     <div className="bg-slate-50 dark:bg-slate-900/50 rounded-lg p-4">

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Traits\HasFormattedTimestamps;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB; //baru untuk transaksi database
 
 /**
  * StockMovement Model
@@ -55,6 +56,8 @@ class StockMovement extends Model
     const TYPE_DAMAGE = 'damage';
     const TYPE_CORRECTION = 'correction';
 
+    const TYPE_REVERSAL = 'reversal';
+
     /**
      * Get all available movement types
      */
@@ -68,6 +71,7 @@ class StockMovement extends Model
             self::TYPE_RETURN,
             self::TYPE_DAMAGE,
             self::TYPE_CORRECTION,
+            self::TYPE_REVERSAL,
         ];
     }
 
@@ -92,7 +96,62 @@ class StockMovement extends Model
             self::TYPE_SALE,
             self::TYPE_ADJUSTMENT_OUT,
             self::TYPE_DAMAGE,
+            self::TYPE_REVERSAL,
         ];
+    }
+
+    public static function replaceWithReversal(array $data): void
+    {
+        DB::transaction(function () use ($data) {
+
+            // 1. Ambil movement lama berdasarkan reference
+            $oldMovements = self::where('reference_type', 'purchase')
+                ->where('reference_id', $data['reference_id'])
+                ->get();
+
+            foreach ($oldMovements as $old) {
+
+                // 2. Buat reversal entry (negatif dari data lama)
+                self::create([
+                    'product_id'      => $old->product_id,
+                    'user_id'         => auth()->id(),
+                    'movement_type'   => self::TYPE_REVERSAL,
+                    'reference_type'  => 'purchase',
+                    'reference_id'    => $old->reference_id,
+                    'quantity'        => -abs($old->quantity),
+                    'unit_price'      => $old->unit_price,
+                    'total_price'     => -abs($old->total_price),
+                    'quantity_before' => $old->quantity_after,
+                    'quantity_after'  => $old->quantity_before,
+                    'journal_number'  => self::generateJournalNumber(),
+                    'notes'           => 'Reversal dari edit purchase #' . $old->reference_id,
+                ]);
+            }
+
+            // 3. Hitung stok terakhir
+            $currentStock = self::forProduct($data['product_id'])
+                ->orderByDesc('id')
+                ->first();
+
+            $quantityBefore = $currentStock;
+            $quantityAfter  = $currentStock + $data['quantity'];
+
+            // 4. Insert purchase baru (hasil edit)
+            self::create([
+                'product_id'      => $data['product_id'],
+                'user_id'         => auth()->id(),
+                'movement_type'   => self::TYPE_PURCHASE,
+                'reference_type'  => 'purchase',
+                'reference_id'    => $data['reference_id'],
+                'quantity'        => $data['quantity'],
+                'unit_price'      => $data['unit_price'],
+                'total_price'     => $data['quantity'] * $data['unit_price'],
+                'quantity_before' => $quantityBefore,
+                'quantity_after'  => $quantityAfter,
+                'journal_number'  => self::generateJournalNumber(),
+                'notes'           => 'Purchase hasil edit',
+            ]);
+        });
     }
 
     // ==========================================
@@ -224,12 +283,8 @@ class StockMovement extends Model
      */
     public static function getCurrentStock(int $productId): float
     {
-        $lastMovement = self::forProduct($productId)
-            ->orderBy('created_at', 'desc')
-            ->orderBy('id', 'desc')
-            ->first();
-
-        return $lastMovement ? (float) $lastMovement->quantity_after : 0;
+        return self::where('product_id', $productId)
+            ->sum('quantity');
     }
 
     /**
@@ -306,5 +361,46 @@ class StockMovement extends Model
             self::TYPE_CORRECTION => 'Koreksi',
             default => $this->movement_type,
         };
+    }
+
+    //baru untuk booted
+    protected static function booted(): void
+    {
+        static::created(function (StockMovement $movement) {
+
+            $inventory = Inventory::firstOrCreate(
+                ['product_id' => $movement->product_id],
+                [
+                    'barcode' => $movement->product?->barcode,
+                    'quantity' => 0,
+                ]
+            );
+
+            $inventory->syncQuantityFromMovements();
+        });
+
+        static::updated(function (StockMovement $movement) {
+
+            $inventory = Inventory::where(
+                'product_id',
+                $movement->product_id
+            )->first();
+
+            if ($inventory) {
+                $inventory->syncQuantityFromMovements();
+            }
+        });
+
+        static::deleted(function (StockMovement $movement) {
+
+            $inventory = Inventory::where(
+                'product_id',
+                $movement->product_id
+            )->first();
+
+            if ($inventory) {
+                $inventory->syncQuantityFromMovements();
+            }
+        });
     }
 }

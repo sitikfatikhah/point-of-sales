@@ -18,6 +18,7 @@ use Exception;
  *
  * Service untuk mengelola pergerakan stok.
  * Semua pergerakan stok (purchase, sale, adjustment) dicatat di StockMovement.
+ * Stok aktual HANYA disimpan di Inventory.quantity (single source of truth).
  */
 class InventoryService
 {
@@ -32,38 +33,40 @@ class InventoryService
     {
         DB::transaction(function () use ($purchase) {
             foreach ($purchase->items as $item) {
-                if (!$item->product_id) {
-                    continue;
-                }
+                if (!$item->product_id) continue;
 
-                $product = $item->product;
-                $currentStock = StockMovement::getCurrentStock($item->product_id);
+                $product = Product::find($item->product_id);
+                
+                // Get current stock from Inventory table
+                $inventory = Inventory::getOrCreateForProduct($product);
+                $currentStock = $inventory->quantity;
+                $newStock = $currentStock + $item->quantity;
 
                 // Create stock movement record
                 StockMovement::create([
-                    'product_id' => $item->product_id,
-                    'user_id' => auth()->id(),
-                    'movement_type' => StockMovement::TYPE_PURCHASE,
-                    'reference_type' => 'purchase',
-                    'reference_id' => $purchase->id,
-                    'quantity' => $item->quantity,
-                    'unit_price' => $item->purchase_price,
-                    'total_price' => $item->total_price,
-                    'quantity_before' => $currentStock,
-                    'quantity_after' => $currentStock + $item->quantity,
-                    'notes' => "Purchase from {$purchase->supplier_name}",
+                    'product_id'       => $item->product_id,
+                    'user_id'          => auth()->id(),
+                    'movement_type'    => StockMovement::TYPE_PURCHASE,
+                    'reference_type'   => 'purchase',
+                    'reference_id'     => $purchase->id,
+                    'quantity'         => $item->quantity,
+                    'unit_price'       => $item->purchase_price,
+                    'total_price'      => $item->total_price,
+                    'quantity_before'  => $currentStock,
+                    'quantity_after'   => $newStock,
+                    'notes'            => "Purchase from {$purchase->supplier_name}",
                 ]);
 
-                // Update product stock
-                $product->increment('stock', $item->quantity);
+                // Update inventory quantity (ONLY source of truth)
+                // $inventory->quantity = $newStock;
+                // $inventory->save();
 
-                // Update inventory
-                $inventory = Inventory::getOrCreateForProduct($product);
-                $inventory->quantity = $currentStock + $item->quantity;
-                $inventory->save();
+                //revisi untuk truth stock ada di inventory movement
+                $this->syncProductInventory($product);
             }
         });
     }
+
 
     /**
      * REVERSE JURNAL PEMBELIAN (UNTUK UPDATE / DELETE)
@@ -72,42 +75,40 @@ class InventoryService
     {
         DB::transaction(function () use ($purchase) {
             foreach ($purchase->items as $item) {
-                if (!$item->product_id) {
-                    continue;
-                }
+                if (!$item->product_id) continue;
 
-                $product = $item->product;
-                $currentStock = StockMovement::getCurrentStock($item->product_id);
+                $product = Product::find($item->product_id);
+                
+                // Get current stock from Inventory table
+                $inventory = Inventory::getOrCreateForProduct($product);
+                $currentStock = $inventory->quantity;
+                $newStock = max(0, $currentStock - $item->quantity);
 
-                // Create correction movement for purchase reversal
+                // Create reversal stock movement
                 StockMovement::create([
-                    'product_id' => $item->product_id,
-                    'user_id' => auth()->id(),
-                    'movement_type' => StockMovement::TYPE_CORRECTION,
-                    'reference_type' => 'purchase',
-                    'reference_id' => $purchase->id,
-                    'quantity' => -$item->quantity,
-                    'unit_price' => $item->purchase_price,
-                    'total_price' => -$item->total_price,
+                    'product_id'      => $item->product_id,
+                    'user_id'         => auth()->id(),
+                    'movement_type'   => StockMovement::TYPE_CORRECTION,
+                    'reference_type'  => 'purchase',
+                    'reference_id'    => $purchase->id,
+                    'quantity'        => -$item->quantity,
+                    'unit_price'      => $item->purchase_price,
+                    'total_price'     => -$item->total_price,
                     'quantity_before' => $currentStock,
-                    'quantity_after' => max(0, $currentStock - $item->quantity),
-                    'notes' => "Reversed purchase from {$purchase->supplier_name}",
+                    'quantity_after'  => $newStock,
+                    'notes'           => "Reversed purchase from {$purchase->supplier_name}",
                 ]);
 
-                // Update product stock after reversal
-                $newStock = max(0, $product->stock - $item->quantity);
-                $product->stock = $newStock;
-                $product->save();
+                // Update inventory quantity (ONLY source of truth)
+                // $inventory->quantity = $newStock;
+                // $inventory->save();
 
-                // Update inventory
-                $inventory = Inventory::where('product_id', $item->product_id)->first();
-                if ($inventory) {
-                    $inventory->quantity = $newStock;
-                    $inventory->save();
-                }
+                // revisi untuk truth stock ada di inventory movement
+                $this->syncProductInventory($product);
             }
         });
     }
+
 
     // ==========================================
     // TRANSACTION/SALE PROCESSING
@@ -135,7 +136,9 @@ class InventoryService
 
             if (!$product) continue;
 
-            $currentStock = StockMovement::getCurrentStock($product->id);
+            // Get current stock from Inventory table
+            $inventory = Inventory::where('product_id', $product->id)->first();
+            $currentStock = $inventory ? $inventory->quantity : 0;
 
             if ($currentStock <= 0) {
                 $errors[] = [
@@ -184,42 +187,40 @@ class InventoryService
 
         DB::transaction(function () use ($transaction) {
             foreach ($transaction->details as $detail) {
-                if (!$detail->product_id) {
-                    continue;
-                }
+                if (!$detail->product_id) continue;
 
-                $product = $detail->product;
-                $currentStock = StockMovement::getCurrentStock($detail->product_id);
+                $product = Product::find($detail->product_id);
+                
+                // Get current stock from Inventory table
+                $inventory = Inventory::getOrCreateForProduct($product);
+                $currentStock = $inventory->quantity;
+                $newStock = max(0, $currentStock - $detail->quantity);
 
                 // Create stock movement record
                 StockMovement::create([
-                    'product_id' => $detail->product_id,
-                    'user_id' => auth()->id(),
-                    'movement_type' => StockMovement::TYPE_SALE,
-                    'reference_type' => 'transaction',
-                    'reference_id' => $transaction->id,
-                    'quantity' => -$detail->quantity, // Negative for outgoing
-                    'unit_price' => $detail->price / $detail->quantity, // Unit price from sale
-                    'total_price' => $detail->price,
+                    'product_id'      => $detail->product_id,
+                    'user_id'         => auth()->id(),
+                    'movement_type'   => StockMovement::TYPE_SALE,
+                    'reference_type'  => 'transaction',
+                    'reference_id'    => $transaction->id,
+                    'quantity'        => -$detail->quantity,
+                    'unit_price'      => $detail->price / $detail->quantity,
+                    'total_price'     => $detail->price,
                     'quantity_before' => $currentStock,
-                    'quantity_after' => max(0, $currentStock - $detail->quantity),
-                    'notes' => "Sale invoice: {$transaction->invoice}",
+                    'quantity_after'  => $newStock,
+                    'notes'           => "Sale invoice {$transaction->invoice}",
                 ]);
 
-                // Update product stock
-                $newStock = max(0, $product->stock - $detail->quantity);
-                $product->stock = $newStock;
-                $product->save();
+                // Update inventory quantity (ONLY source of truth)
+                // $inventory->quantity = $newStock;
+                // $inventory->save();
 
-                // Update inventory
-                $inventory = Inventory::where('product_id', $detail->product_id)->first();
-                if ($inventory) {
-                    $inventory->quantity = $newStock;
-                    $inventory->save();
-                }
+                // revisi untuk truth stock ada di inventory movement
+                $this->syncProductInventory($product);
             }
         });
     }
+
 
     /**
      * Reverse transaction (return stock)
@@ -235,7 +236,11 @@ class InventoryService
                 }
 
                 $product = $detail->product;
-                $currentStock = StockMovement::getCurrentStock($detail->product_id);
+                
+                // Get current stock from Inventory table
+                $inventory = Inventory::getOrCreateForProduct($product);
+                $currentStock = $inventory->quantity;
+                $newStock = $currentStock + $detail->quantity;
 
                 // Create return movement
                 StockMovement::create([
@@ -248,19 +253,16 @@ class InventoryService
                     'unit_price' => $detail->price / $detail->quantity,
                     'total_price' => $detail->price,
                     'quantity_before' => $currentStock,
-                    'quantity_after' => $currentStock + $detail->quantity,
+                    'quantity_after' => $newStock,
                     'notes' => "Return for invoice: {$transaction->invoice}",
                 ]);
 
-                // Update product stock
-                $product->increment('stock', $detail->quantity);
+                // Update inventory quantity (ONLY source of truth)
+                // $inventory->quantity = $newStock;
+                // $inventory->save();
 
-                // Update inventory
-                $inventory = Inventory::where('product_id', $detail->product_id)->first();
-                if ($inventory) {
-                    $inventory->quantity = $currentStock + $detail->quantity;
-                    $inventory->save();
-                }
+                // revisi untuk truth stock ada di inventory movement
+                $this->syncProductInventory($product);
             }
         });
     }
@@ -282,7 +284,9 @@ class InventoryService
         ?int $userId = null
     ): array {
         return DB::transaction(function () use ($product, $quantity, $type, $reason, $notes, $userId) {
-            $currentStock = StockMovement::getCurrentStock($product->id);
+            // Get current stock from Inventory table
+            $inventory = Inventory::getOrCreateForProduct($product);
+            $currentStock = $inventory->quantity;
             $journalNumber = InventoryAdjustment::generateJournalNumber();
 
             // Determine movement type and quantity sign
@@ -292,8 +296,6 @@ class InventoryService
             $newStock = $isIncoming ? $currentStock + abs($quantity) : max(0, $currentStock - abs($quantity));
 
             // Create inventory adjustment record (for journal)
-            // Note: quantity_before and quantity_after are NOT stored in inventory_adjustments table
-            // They are only stored in stock_movements table
             $adjustment = InventoryAdjustment::create([
                 'journal_number' => $journalNumber,
                 'product_id' => $product->id,
@@ -320,12 +322,7 @@ class InventoryService
                 'notes' => $reason ?? $notes,
             ]);
 
-            // Update product stock
-            $product->stock = $newStock;
-            $product->save();
-
-            // Update inventory
-            $inventory = Inventory::getOrCreateForProduct($product);
+            // Update inventory quantity (ONLY source of truth)
             $inventory->quantity = $newStock;
             $inventory->save();
 
@@ -345,7 +342,9 @@ class InventoryService
         ?string $reason = null,
         ?int $userId = null
     ): array {
-        $currentStock = StockMovement::getCurrentStock($product->id);
+        // Get current stock from Inventory table
+        $inventory = Inventory::getOrCreateForProduct($product);
+        $currentStock = $inventory->quantity;
         $difference = $newQuantity - $currentStock;
 
         // Tentukan tipe berdasarkan apakah menambah atau mengurangi
@@ -366,6 +365,15 @@ class InventoryService
     // ==========================================
     // STOCK QUERIES
     // ==========================================
+
+    /**
+     * Get current stock for a product from Inventory table
+     */
+    public function getCurrentStock(Product $product): float
+    {
+        $inventory = Inventory::where('product_id', $product->id)->first();
+        return $inventory ? $inventory->quantity : 0;
+    }
 
     /**
      * Ringkasan inventory (DASHBOARD)
@@ -393,7 +401,10 @@ class InventoryService
 
         Product::chunk(100, function ($products) use (&$totalStockValue, &$totalSellValue) {
             foreach ($products as $product) {
-                $stock = StockMovement::getCurrentStock($product->id);
+                // Get stock from Inventory table
+                $inventory = Inventory::where('product_id', $product->id)->first();
+                $stock = $inventory ? $inventory->quantity : 0;
+                
                 $buyPrice = StockMovement::getAverageBuyPrice($product->id);
                 $totalStockValue += $stock * $buyPrice;
                 $totalSellValue += $stock * $product->sell_price;
@@ -404,13 +415,14 @@ class InventoryService
             'total_products' => Product::count(),
             'total_stock_value' => $totalStockValue,
             'total_sell_value' => $totalSellValue,
-            'low_stock_count' => Product::where('stock', '<=', 10)->where('stock', '>', 0)->count(),
-            'out_of_stock_count' => Product::where('stock', '<=', 0)->count(),
+            'low_stock_count' => Inventory::where('quantity', '<=', 10)->where('quantity', '>', 0)->count(),
+            'out_of_stock_count' => Inventory::where('quantity', '<=', 0)->count(),
         ];
     }
 
     /**
      * Sync inventory with stock movements
+     * Recalculates inventory.quantity from all stock movements
      */
     public function syncInventoryFromMovements(): int
     {
@@ -418,15 +430,14 @@ class InventoryService
 
         Product::chunk(100, function ($products) use (&$synced) {
             foreach ($products as $product) {
-                $currentStock = StockMovement::getCurrentStock($product->id);
+                // Calculate stock from movements
+                $calculatedStock = StockMovement::getCurrentStock($product->id);
 
+                // Update or create inventory record
                 $inventory = Inventory::firstOrNew(['product_id' => $product->id]);
                 $inventory->barcode = $product->barcode;
-                $inventory->quantity = $currentStock;
+                $inventory->quantity = $calculatedStock;
                 $inventory->save();
-
-                $product->stock = $currentStock;
-                $product->save();
 
                 $synced++;
             }
@@ -441,5 +452,21 @@ class InventoryService
     public function syncInventoryWithProducts(): int
     {
         return $this->syncInventoryFromMovements();
+    }
+
+    private function syncProductInventory(Product $product): void
+    {
+        $inventory = Inventory::firstOrNew([
+            'product_id' => $product->id,
+        ]);
+
+        $inventory->barcode = $product->barcode;
+
+        $inventory->quantity = StockMovement::where(
+            'product_id',
+            $product->id
+        )->sum('quantity');
+
+        $inventory->save();
     }
 }

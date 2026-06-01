@@ -33,9 +33,9 @@ export default function Create({ products }) {
             batch: '',
             expired: '',
             currency: 'IDR',
-            purchase_price: 0,
-            tax_percent: 0,
-            discount_percent: 0,
+            purchase_price: '',
+            tax_percent: '',
+            discount_percent: '' ,
             checked: false,
         },
     ]);
@@ -52,9 +52,9 @@ export default function Create({ products }) {
                 batch: '',
                 expired: '',
                 currency: 'IDR',
-                purchase_price: 0,
-                tax_percent: 0,
-                discount_percent: 0,
+                purchase_price: '',
+                tax_percent: '',
+                discount_percent: '' ,
                 checked: false,
             },
         ]);
@@ -83,8 +83,6 @@ export default function Create({ products }) {
 
         return Math.round(Math.max(total, 0));
     };
-
-
 
     const updateRow = (index, field, value) => {
         setCartItems(prev =>
@@ -123,9 +121,9 @@ export default function Create({ products }) {
 
     const [isSaving, setIsSaving] = useState(false);
 
-   const handleSubmit = (e) => {
-    e.preventDefault();
-    if (isSaving) return;
+    const handleSubmit = (e) => {
+        e.preventDefault();
+        if (isSaving) return;
 
         setIsSaving(true);
 
@@ -171,8 +169,6 @@ export default function Create({ products }) {
         });
     };
 
-
-
     const handleEnterKey = (e, index, field) => {
         if (e.key === 'Enter') {
             e.preventDefault();
@@ -194,15 +190,38 @@ export default function Create({ products }) {
         return cartItems.reduce((sum, item) => sum + calculateTotal(item, data.tax_included), 0);
     };
 
-    const calculateSubtotal = () => {
-        return cartItems.reduce((sum, item) => {
-            const quantity = Number(item.quantity) || 0;
-            const price = Number(item.purchase_price) || 0;
-            const discount = Number(item.discount_percent) || 0;
-            let subtotal = quantity * price;
-            subtotal -= subtotal * (discount / 100);
-            return sum + subtotal;
-        }, 0);
+    const calculateTotalDiscount = () => {
+        return Math.round(
+            cartItems.reduce((sum, item) => {
+                const qty = Number(item.quantity) || 0;
+                const price = Number(item.purchase_price) || 0;
+                const discount = Number(item.discount_percent) || 0;
+
+                const gross = qty * price;
+                return sum + (gross * discount / 100);
+            }, 0)
+        );
+    };
+
+
+    const calculateItemSubtotal = (item) => {
+        const quantity = Number(item.quantity) || 0;
+        const price = Number(item.purchase_price) || 0;
+        const discount = Number(item.discount_percent) || 0;
+
+        const gross = quantity * price;
+        const discountValue = gross * (discount / 100);
+
+        return Math.max(gross - discountValue, 0);
+    };
+
+
+     const calculateSubtotal = () => {
+        return Math.round(
+            cartItems.reduce((sum, item) => {
+                return sum + calculateItemSubtotal(item);
+            }, 0)
+        );
     };
 
     const calculateTotalPPN = () => {
@@ -220,17 +239,23 @@ export default function Create({ products }) {
     
     const totalPPN = Math.round(calculateTotalPPN());
 
-        if (totalPPN > 0 && !data.tax_included) {
-            toast.error('Centang "Termasuk PPN" karena ada nilai PPN');
-            return;
-        }
-
+    if (totalPPN > 0 && !data.tax_included) {
+        toast.error('Centang "Termasuk PPN" karena ada nilai PPN');
+        return;
+    }
 
     const statusOptions = [
         { value: 'pending', label: 'Pending' },
         { value: 'paid', label: 'Paid' },
         { value: 'received', label: 'Received' },
     ];
+
+    const numericOnly = (value) => {
+        const raw = value.replace(/\D/g, '');
+        return raw;
+    };
+
+   
 
     return (
         <>
@@ -259,6 +284,7 @@ export default function Create({ products }) {
 
                 {/* Purchase Info Card */}
                 <Card title="Informasi Pembelian">
+
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                         <Input
                             label="Supplier"
@@ -319,7 +345,7 @@ export default function Create({ products }) {
                                 onChange={e => setData('tax_included', e.target.checked)}
                             />
                             {Math.round(calculateTotalPPN()) > 0 && (
-                                <span className="text-xs text-red-500">
+                                <span className="text-xs text-red-500 ml-2">
                                     * wajib
                                 </span>
                             )}
@@ -350,10 +376,10 @@ export default function Create({ products }) {
                     </div>
 
                     <div className="overflow-x-auto">
-                        <Table>
-                            <Table.Thead>
+                        <table className="w-full min-w-max">
+                            <thead className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-700">
                                 <tr>
-                                    <Table.Th className="w-12 text-center">
+                                    <th className="px-3 py-3 text-left text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider w-12">
                                         <input
                                             type="checkbox"
                                             checked={cartItems.length > 0 && cartItems.every(item => item.checked)}
@@ -362,40 +388,40 @@ export default function Create({ products }) {
                                             }}
                                             className="rounded border-slate-300 dark:border-slate-600 text-blue-600 focus:ring-blue-500"
                                         />
-                                    </Table.Th>
-                                    <Table.Th className="w-[180px]">Barcode</Table.Th>
-                                    <Table.Th className="min-w-[200px]">Produk</Table.Th>
-                                    <Table.Th className="w-[100px] text-center">Qty</Table.Th>
-                                    <Table.Th className="w-[100px] text-center">warehouse</Table.Th>
-                                    <Table.Th className="w-[100px] text-center">Batch</Table.Th>
-                                    <Table.Th className="w-[100px] text-center">Expired</Table.Th>
-                                    <Table.Th className="w-[140px] text-center">Harga</Table.Th>
-                                    <Table.Th className="w-[100px] text-center">Diskon %</Table.Th>
-                                    <Table.Th className="w-[90px] text-center">PPN %</Table.Th>
-                                    <Table.Th className="w-[150px] text-right">Total</Table.Th>
-                                    <Table.Th className="w-12"></Table.Th>
+                                    </th>
+                                    <th className="px-3 py-3 text-left text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider w-40">Barcode</th>
+                                    <th className="px-3 py-3 text-left text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider min-w-[250px]">Produk</th>
+                                    <th className="px-3 py-3 text-center text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider w-24">Qty</th>
+                                    <th className="px-3 py-3 text-center text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider w-32">Warehouse</th>
+                                    <th className="px-3 py-3 text-center text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider w-28">Batch</th>
+                                    <th className="px-3 py-3 text-center text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider w-32">Expired</th>
+                                    <th className="px-3 py-3 text-center text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider w-40">Harga</th>
+                                    <th className="px-3 py-3 text-center text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider w-32">Diskon %</th>
+                                    <th className="px-3 py-3 text-center text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider w-32">PPN %</th>
+                                    <th className="px-3 py-3 text-right text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider w-40">Total</th>
+                                    <th className="px-3 py-3 text-center text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider w-12"></th>
                                 </tr>
-                            </Table.Thead>
-                            <Table.Tbody>
+                            </thead>
+                            <tbody className="bg-white dark:bg-slate-900 divide-y divide-slate-200 dark:divide-slate-700">
                                 {cartItems.map((item, index) => (
                                     <tr key={item.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                                        <Table.Td className="text-center">
+                                        <td className="px-3 py-3 text-center">
                                             <input
                                                 type="checkbox"
                                                 checked={item.checked}
                                                 onChange={(e) => updateRow(index, 'checked', e.target.checked)}
                                                 className="rounded border-slate-300 dark:border-slate-600 text-blue-600 focus:ring-blue-500"
                                             />
-                                        </Table.Td>
-                                        <Table.Td>
+                                        </td>
+                                        <td className="px-3 py-3">
                                             <div className="flex gap-1">
                                                 <input
                                                     type="text"
                                                     value={item.barcode}
                                                     onChange={(e) => updateRow(index, 'barcode', e.target.value)}
                                                     onKeyDown={(e) => handleEnterKey(e, index, 'barcode')}
-                                                    placeholder="Scan barcode"
-                                                    className="w-full px-2 py-1.5 text-sm border border-slate-200 rounded-md bg-white dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100 focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                                                    placeholder="Scan"
+                                                    className="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-md bg-white dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100 focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
                                                 />
                                                 <button
                                                     type="button"
@@ -405,84 +431,140 @@ export default function Create({ products }) {
                                                     <IconSearch size={16} />
                                                 </button>
                                             </div>
-                                        </Table.Td>
-                                        <Table.Td>
-                                            <span className="text-sm text-slate-600 dark:text-slate-400 line-clamp-2">
-                                                {item.product?.description || '-'}
-                                            </span>
-                                        </Table.Td>
-                                        <Table.Td>
+                                        </td>
+                                        <td className="px-3 py-3">
+                                            <div
+                                                className="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-md
+                                                           bg-white dark:bg-slate-800 dark:border-slate-700
+                                                           text-slate-900 dark:text-slate-100
+                                                           min-h-[34px] flex items-center"
+                                            >
+                                                <span className="text-slate-600 dark:text-slate-400 line-clamp-2">
+                                                    {item.product?.description || '-'}
+                                                </span>
+                                            </div>
+                                        </td>
+
+                                       <td className="px-3 py-3">
                                             <input
-                                                type="number"
-                                                min="1"
+                                                type="text"
+                                                inputMode="numeric"
                                                 value={item.quantity}
-                                                onChange={(e) => updateRow(index, 'quantity', Number(e.target.value) || 1)}
-                                                onKeyDown={blockMinus}
-                                                className="w-full px-2 py-1.5 text-sm border border-slate-200 rounded-md bg-white dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 text-center"
+                                                role="textbox"
+                                                onChange={(e) =>
+                                                    updateRow(index, 'quantity', numericOnly(e.target.value, 1))
+                                                }
+                                                onKeyDown={(e) => {
+                                                    if (['-', '+', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+                                                        e.preventDefault();
+                                                    }
+                                                }}
+                                                className="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-md
+                                                    bg-white dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100
+                                                    focus:ring-1 focus:ring-blue-500 focus:border-blue-500 text-center"
                                             />
-                                        </Table.Td>
-                                        <Table.Td>
+
+                                        </td>
+
+                                        <td className="px-3 py-3">
                                             <input
                                                 type="text"
                                                 value={item.warehouse ?? ''}
                                                 onChange={(e) => updateRow(index, 'warehouse', e.target.value)}
-                                                className="w-full px-2 py-1.5 text-sm border border-slate-200 rounded-md bg-white dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 text-center"
+                                                placeholder="Gudang"
+                                                className="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-md bg-white dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100 focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
                                             />
-                                            
-                                        </Table.Td>
-                                        <Table.Td>
+                                        </td>
+                                        <td className="px-3 py-3">
                                             <input
                                                 type="text"
                                                 value={item.batch ?? ''}
                                                 onChange={(e) => updateRow(index, 'batch', e.target.value)}
-                                                className="w-full px-2 py-1.5 text-sm border border-slate-200 rounded-md bg-white dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 text-center"
+                                                placeholder="Batch"
+                                                className="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-md bg-white dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100 focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
                                             />
-                                            
-                                        </Table.Td>
-                                        <Table.Td>
+                                        </td>
+                                        <td className="px-3 py-3">
                                             <input
-                                                type="text"
+                                                type="date"
                                                 value={item.expired ?? ''}
                                                 onChange={(e) => updateRow(index, 'expired', e.target.value)}
-                                                className="w-full px-2 py-1.5 text-sm border border-slate-200 rounded-md bg-white dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 text-center"
+                                                className="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-md bg-white dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100 focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
                                             />
-                                        </Table.Td>    
-                                        <Table.Td>
+                                        </td>    
+                                        <td className="px-3 py-3">
                                             <input
-                                                type="number"
-                                                min="0"
+                                                type="text"
+                                                inputMode="numeric"
+                                                role="textbox"
                                                 value={item.purchase_price}
-                                                onChange={handleNumberChange(index, 'purchase_price')}
-                                                onKeyDown={blockMinus}
-                                                className="w-full px-2 py-1.5 text-sm border border-slate-200 rounded-md bg-white dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 text-right"
+                                                onChange={(e) =>
+                                                    updateRow(index, 'purchase_price', e.target.value.replace(/\D/g, ''))
+                                                }
+                                                onKeyDown={(e) => {
+                                                    if (['-', '+', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+                                                        e.preventDefault();
+                                                    }
+                                                }}
+                                                placeholder="0"
+                                                className="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-md
+                                                    bg-white dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100
+                                                    focus:ring-1 focus:ring-blue-500 focus:border-blue-500 text-center"
                                             />
-                                        </Table.Td>
-                                        <Table.Td>
+
+                                        </td>
+                                        <td className="px-3 py-3">
                                             <input
-                                                type="number"
-                                                min="0"
-                                                max="100"
+                                                type="text"
+                                                inputMode="numeric"
+                                                role="textbox"
                                                 value={item.discount_percent}
-                                                onChange={handleNumberChange(index, 'discount_percent')}
-                                                onKeyDown={blockMinus}
-                                                className="w-full px-2 py-1.5 text-sm border border-slate-200 rounded-md bg-white dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 text-center"
+                                                onChange={(e) => {
+                                                    let val = numericOnly(e.target.value);
+                                                    if (val > 100) val = 100;
+                                                    updateRow(index, 'discount_percent', val);
+                                                }}
+                                                onKeyDown={(e) => {
+                                                    if (['-', '+', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+                                                        e.preventDefault();
+                                                    }
+                                                }}
+                                                placeholder="0"
+                                                className="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-md
+                                                    bg-white dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100
+                                                    focus:ring-1 focus:ring-blue-500 focus:border-blue-500 text-center"
                                             />
-                                        </Table.Td>
-                                        <Table.Td>
-                                            <input
-                                                type="number"
-                                                min="0"
-                                                max="100"
-                                                value={item.tax_percent}
-                                                onChange={handleNumberChange(index, 'tax_percent')}
-                                                onKeyDown={blockMinus}
-                                                className="w-full px-2 py-1.5 text-sm border border-slate-200 rounded-md bg-white dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 text-center"
-                                            />
-                                        </Table.Td>
-                                        <Table.Td className="text-right font-medium text-slate-900 dark:text-slate-100 whitespace-nowrap">
-                                            {formatCurrency(calculateTotal(item, data.tax_included))}
-                                        </Table.Td>
-                                        <Table.Td className="text-center">
+
+                                        </td>
+                                        <td className="px-3 py-3">
+                                                <input
+                                                    type="text"
+                                                    inputMode="numeric"
+                                                    role="textbox"
+                                                    value={item.tax_percent}
+                                                    onChange={(e) => {
+                                                        let val = numericOnly(e.target.value);
+                                                        if (val > 100) val = 100;
+                                                        updateRow(index, 'tax_percent', val);
+                                                    }}
+                                                    onKeyDown={(e) => {
+                                                        if (['-', '+', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+                                                            e.preventDefault();
+                                                        }
+                                                    }}
+                                                    placeholder="0"
+                                                    className="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-md
+                                                        bg-white dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100
+                                                        focus:ring-1 focus:ring-blue-500 focus:border-blue-500 text-center"
+                                                />
+                                        </td>
+                                        <td className="px-3 py-3">
+                                            <div className="text-center font-medium text-slate-900 dark:text-slate-100 whitespace-nowrap tabular-nums">
+                                                {formatCurrency(calculateTotal(item, data.tax_included))}
+                                            </div>
+                                        </td>
+
+                                        <td className="px-3 py-3 text-center">
                                             <button
                                                 type="button"
                                                 onClick={() => {
@@ -496,15 +578,15 @@ export default function Create({ products }) {
                                             >
                                                 <IconTrash size={16} />
                                             </button>
-                                        </Table.Td>
+                                        </td>
                                     </tr>
                                 ))}
-                            </Table.Tbody>
-                        </Table>
+                            </tbody>
+                        </table>
                     </div>
 
                     {/* Summary */}
-                    <div className="mt-4 p-4 bg-slate-50 dark:bg-slate-800/50 rounded-lg space-y-3">
+                    <div className="mt-6 p-4 bg-slate-50 dark:bg-slate-800/50 rounded-lg space-y-3">
                         <div className="flex justify-between items-center text-sm">
                             <span className="text-slate-600 dark:text-slate-400">
                                 Jumlah Item
@@ -513,6 +595,22 @@ export default function Create({ products }) {
                                 {cartItems.filter(item => item.barcode).length} item
                             </span>
                         </div>
+                        <div className="flex justify-between items-center text-sm">
+                            <span className="text-slate-600 dark:text-slate-400">
+                                Grandtotal
+                            </span>
+                            <span className="font-medium text-slate-700 dark:text-slate-300">
+                                {formatCurrency(calculateGrandTotal())}
+                            </span>
+                        </div>
+                            <div className="flex justify-between items-center text-sm">
+                                <span className="text-slate-600 dark:text-slate-400">
+                                    Discount
+                                </span>
+                                <span className="font-medium text-red-600 dark:text-red-400">
+                                    -{formatCurrency(calculateTotalDiscount())}
+                                </span>
+                            </div>
                         <div className="flex justify-between items-center text-sm">
                             <span className="text-slate-600 dark:text-slate-400">
                                 Subtotal (sebelum PPN)

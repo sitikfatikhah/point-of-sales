@@ -14,18 +14,26 @@ class Product extends Model
     /**
      * fillable
      *
-     * Note: buy_price tidak lagi dimasukkan karena dihitung otomatis dari average pembelian
+     * Note: buy_price dan stock tidak lagi dimasukkan
+     * - buy_price dihitung otomatis dari average pembelian
+     * - stock diambil dari inventory.quantity
      *
      * @var array
      */
     protected $fillable = [
-        'image', 'barcode', 'title', 'description', 'sell_price', 'category_id', 'stock'
+        'image', 'barcode', 'title', 'description', 'sell_price', 'category_id'
     ];
 
     /**
-     * Appended attributes
+     * Attributes yang tidak boleh di-mass assign
+     * Tambahkan 'stock' untuk mencegah error kolom tidak ditemukan
      */
-    protected $appends = ['average_buy_price', 'current_stock'];
+    protected $guarded = ['id', 'stock'];
+
+    /**
+     * Appended attributes - virtual attributes
+     */
+    protected $appends = ['stock', 'average_buy_price'];
 
     // ==========================================
     // RELATIONSHIPS
@@ -52,7 +60,7 @@ class Product extends Model
         return $this->hasMany(PurchaseItem::class, 'product_id', 'id');
     }
 
-    // Inventory for this product
+    // Inventory for this product (ONE-TO-ONE - source of truth untuk stock)
     public function inventory()
     {
         return $this->hasOne(Inventory::class);
@@ -94,6 +102,21 @@ class Product extends Model
     // ==========================================
 
     /**
+     * Stock Attribute - VIRTUAL FIELD
+     * Get stock from inventory.quantity (SINGLE SOURCE OF TRUTH)
+     * Set stock will be ignored (must use InventoryService)
+     *
+     * @return Attribute
+     */
+    protected function stock(): Attribute
+    {
+        return Attribute::make(
+            get: fn () => $this->inventory?->quantity ?? 0,
+            set: fn ($value) => null, // IGNORE - stock harus diupdate melalui InventoryService
+        );
+    }
+
+    /**
      * Get average buy price from StockMovement ledger (purchase records)
      * Formula: Total purchase amount / Total purchase quantity
      *
@@ -102,7 +125,7 @@ class Product extends Model
     protected function averageBuyPrice(): Attribute
     {
         return Attribute::make(
-            get: fn () => StockMovement::getAverageBuyPrice($this->id)
+            get: fn () => \App\Models\StockMovement::getAverageBuyPrice($this->id)
         );
     }
 
@@ -121,14 +144,15 @@ class Product extends Model
     }
 
     /**
-     * Get current stock from StockMovement ledger
+     * Alias for stock attribute (for backward compatibility)
+     * Returns stock from inventory
      *
      * @return Attribute
      */
     protected function currentStock(): Attribute
     {
         return Attribute::make(
-            get: fn () => StockMovement::getCurrentStock($this->id)
+            get: fn () => $this->stock
         );
     }
 
@@ -137,7 +161,7 @@ class Product extends Model
      */
     public function isInStock(): bool
     {
-        return $this->current_stock > 0;
+        return $this->stock > 0;
     }
 
     /**
@@ -145,7 +169,7 @@ class Product extends Model
      */
     public function hasEnoughStock(float $quantity): bool
     {
-        return $this->current_stock >= $quantity;
+        return $this->stock >= $quantity;
     }
 
     /**
@@ -158,5 +182,64 @@ class Product extends Model
         return Attribute::make(
             get: fn ($value) => asset('/storage/products/' . $value),
         );
+    }
+
+    // ==========================================
+    // HELPER METHODS
+    // ==========================================
+
+    /**
+     * Get stock dengan eager loading inventory
+     * Lebih efisien untuk query collection
+     */
+    public function getStockWithInventory(): float
+    {
+        // Jika inventory sudah di-load, gunakan langsung
+        if ($this->relationLoaded('inventory')) {
+            return $this->inventory?->quantity ?? 0;
+        }
+        
+        // Load inventory jika belum
+        return $this->inventory()->first()?->quantity ?? 0;
+    }
+
+    /**
+     * Scope untuk eager load inventory
+     * Gunakan ini untuk efisiensi query
+     */
+    public function scopeWithStock($query)
+    {
+        return $query->with('inventory');
+    }
+
+    /**
+     * Scope untuk filter produk yang stoknya rendah
+     */
+    public function scopeLowStock($query, $threshold = 10)
+    {
+        return $query->whereHas('inventory', function ($q) use ($threshold) {
+            $q->where('quantity', '<=', $threshold)
+              ->where('quantity', '>', 0);
+        });
+    }
+
+    /**
+     * Scope untuk filter produk yang habis
+     */
+    public function scopeOutOfStock($query)
+    {
+        return $query->whereHas('inventory', function ($q) {
+            $q->where('quantity', '<=', 0);
+        })->orWhereDoesntHave('inventory');
+    }
+
+    /**
+     * Scope untuk filter produk yang ada stoknya
+     */
+    public function scopeInStock($query)
+    {
+        return $query->whereHas('inventory', function ($q) {
+            $q->where('quantity', '>', 0);
+        });
     }
 }

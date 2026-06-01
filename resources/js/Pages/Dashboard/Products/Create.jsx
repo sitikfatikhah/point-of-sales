@@ -18,9 +18,7 @@ export default function Create({ categories }) {
         title: '',
         description: '',
         category_id: '',
-        buy_price: '',
         sell_price: '',
-        stock: '',
     })
 
     const [selectedCategory, setSelectedCategory] = useState(null)
@@ -88,7 +86,7 @@ export default function Create({ categories }) {
                             placeholder="Pilih kategori"
                             displayKey="name"
                             searchable
-                            errors={errors.category_id}
+                            errors={errors.category_id} 
                         />
                     </div>
 
@@ -96,7 +94,7 @@ export default function Create({ categories }) {
                     <div className="col-span-12">
                         <Input
                             type="text"
-                            label="Kode Produk/Barcode"
+                            label="Kode Produk / Barcode"
                             placeholder="Masukkan barcode produk"
                             value={data.barcode}
                             onChange={e => setData('barcode', e.target.value)}
@@ -116,16 +114,16 @@ export default function Create({ categories }) {
                         />
                     </div>
 
-                    {/* Stok */}
+                    {/* Harga Jual */}
                     <div className="col-span-12 md:col-span-6">
                         <Input
                             type="number"
-                            label="Stok"
+                            label="Harga Jual"
                             placeholder="0"
                             min={0}
-                            value={data.stock}
-                            onChange={e => setData('stock', e.target.value)}
-                            errors={errors.stock}
+                            value={data.sell_price}
+                            onChange={e => setData('sell_price', e.target.value)}
+                            errors={errors.sell_price}
                         />
                     </div>
 
@@ -137,32 +135,6 @@ export default function Create({ categories }) {
                             value={data.description}
                             onChange={e => setData('description', e.target.value)}
                             errors={errors.description}
-                        />
-                    </div>
-
-                    {/* Harga Beli */}
-                    <div className="col-span-12 md:col-span-6">
-                        <Input
-                            type="number"
-                            label="Harga Beli"
-                            placeholder="0"
-                            min={0}
-                            value={data.buy_price}
-                            onChange={e => setData('buy_price', e.target.value)}
-                            errors={errors.buy_price}
-                        />
-                    </div>
-
-                    {/* Harga Jual */}
-                    <div className="col-span-12 md:col-span-6">
-                        <Input
-                            type="number"
-                            label="Harga Jual"
-                            placeholder="0"
-                            min={0}
-                            value={data.sell_price}
-                            onChange={e => setData('sell_price', e.target.value)}
-                            errors={errors.sell_price}
                         />
                     </div>
                 </div>

@@ -121,22 +121,37 @@ class PurchaseController extends Controller
         $data = $this->validateRequest($request);
 
         DB::transaction(function () use ($purchase, $data) {
-            $purchase->update($data['purchase']);
 
+            // 1. SIMPAN DATA LAMA (PENTING)
+            $oldPurchase = $purchase->load('items')->replicate();
+
+            $oldItems = $purchase->items->toArray();
+
+            // 2. REVERSE STOK DARI DATA LAMA
             $this->inventoryService->reversePurchase($purchase);
+
+            // 3. HAPUS JURNAL LAMA
             $this->deleteInventoryJournal($purchase);
 
+            // 4. UPDATE PURCHASE BARU
+            $purchase->update($data['purchase']);
+
+            // 5. HAPUS ITEM LAMA
             $purchase->items()->delete();
+
+            // 6. SIMPAN ITEM BARU
             $this->storeItems($purchase, $data['items']);
 
+            // 7. LOAD DATA BARU
             $purchase->load('items.product');
+
+            // 8. PROSES ULANG INVENTORY
             $this->inventoryService->processPurchase($purchase);
         });
 
         return to_route('purchase.index')
             ->with('success', 'Purchase updated successfully.');
     }
-
     public function destroy(Purchase $purchase)
     {
         DB::transaction(function () use ($purchase) {

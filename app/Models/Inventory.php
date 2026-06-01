@@ -76,10 +76,10 @@ class Inventory extends Model
         $this->save();
 
         // Also update product stock
-        if ($this->product) {
-            $this->product->stock = $this->quantity;
-            $this->product->save();
-        }
+        // if ($this->product) {
+        //     $this->product->stock = $this->quantity;
+        //     $this->product->save();
+        // }
     }
 
     // ==========================================
@@ -95,7 +95,7 @@ class Inventory extends Model
             ['product_id' => $product->id],
             [
                 'barcode' => $product->barcode,
-                'quantity' => $product->stock ?? 0,
+                'quantity' => StockMovement::getCurrentStock($product->id),
             ]
         );
     }

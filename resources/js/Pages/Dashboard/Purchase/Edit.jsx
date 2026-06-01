@@ -367,13 +367,13 @@ export default function Edit({ purchase, products }) {
                                             className="rounded border-slate-300 dark:border-slate-600 text-blue-600 focus:ring-blue-500"
                                         />
                                     </Table.Th>
-                                    <Table.Th className="min-w-[150px]">Barcode</Table.Th>
-                                    <Table.Th className="min-w-[120px]">Produk</Table.Th>
-                                    <Table.Th className="w-24">Qty</Table.Th>
-                                    <Table.Th className="w-32">Harga</Table.Th>
-                                    <Table.Th className="w-20">Diskon %</Table.Th>
-                                    <Table.Th className="w-20">PPN %</Table.Th>
-                                    <Table.Th className="w-32 text-right">Total</Table.Th>
+                                    <Table.Th className="min-w-[220px]">Barcode</Table.Th>
+                                    <Table.Th className="min-w-[80px] max-w-[220px]">Produk</Table.Th>
+                                    <Table.Th className="w-28">Qty</Table.Th>
+                                    <Table.Th className="w-44">Harga</Table.Th>
+                                    <Table.Th className="w-28">Diskon %</Table.Th>
+                                    <Table.Th className="w-28">PPN %</Table.Th>
+                                    <Table.Th className="w-44 text-right">Total</Table.Th>
                                     <Table.Th className="w-10"></Table.Th>
                                 </tr>
                             </Table.Thead>
@@ -408,7 +408,7 @@ export default function Edit({ purchase, products }) {
                                             </div>
                                         </Table.Td>
                                         <Table.Td>
-                                            <span className="text-sm text-slate-600 dark:text-slate-400">
+                                            <span className="block truncate text-sm text-slate-600 dark:text-slate-400">
                                                 {item.product?.description || '-'}
                                             </span>
                                         </Table.Td>

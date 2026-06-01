@@ -234,7 +234,15 @@ const History = ({ transactions, filters }) => {
                     </Table>
                 </Table.Card>
 
-                {links.length > 0 && <Pagination links={links} />}
+                {transactions?.data?.length > 0 && (
+                    <div className="p-4 border-t border-gray-200 dark:border-gray-700">
+                        <Pagination links={transactions.links} />
+                    </div>
+                )}
+
+                {(transactions?.last_page ?? 1) > 1 && (
+                    <Pagination meta={transactions} />
+                )}
             </div>
         </>
     );

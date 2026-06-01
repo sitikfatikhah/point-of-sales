@@ -119,3 +119,18 @@
   }
 }
 
+ /* FORCE REMOVE SPINNER — EDGE / CHROMIUM */
+            input[role="spinbutton"],
+            input[inputmode="numeric"] {
+                appearance: none !important;
+                -webkit-appearance: none !important;
+                -moz-appearance: textfield !important;
+            }
+
+            input[inputmode="numeric"]::-webkit-outer-spin-button,
+            input[inputmode="numeric"]::-webkit-inner-spin-button {
+                -webkit-appearance: none !important;
+                margin: 0 !important;
+            }
+
+

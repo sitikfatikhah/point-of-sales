@@ -145,7 +145,7 @@ class TransactionController extends Controller
                 'cashier_id' => auth()->id(),
                 'product_id' => $product->id,
                 'quantity' => $request->quantity,
-                'price' => $product->sell_price * $request->quantity,
+                'price' => $product->sell_price,
                 'discount' => 0,
             ]);
         }

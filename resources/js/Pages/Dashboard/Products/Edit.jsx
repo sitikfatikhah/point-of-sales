@@ -19,9 +19,9 @@ export default function Edit({ categories, product }) {
         title: product.title,
         category_id: product.category_id,
         description: product.description,
-        buy_price: product.buy_price,
+        // buy_price: product.buy_price,
         sell_price: product.sell_price,
-        stock: product.stock,
+        // stock: product.stock,
         _method: 'PUT'
     })
 
@@ -130,7 +130,7 @@ export default function Edit({ categories, product }) {
                             placeholder={'Nama produk'}
                         />
                     </div>
-                    <div className='col-span-12 md:col-span-6'>
+                    {/*<div className='col-span-12 md:col-span-6'>
                         <Input
                             type={'number'}
                             label={'Stok'}
@@ -140,7 +140,7 @@ export default function Edit({ categories, product }) {
                             placeholder={'Stok tersedia'}
                             min={0}
                         />
-                    </div>
+                    </div>*/}
                     <div className='col-span-12'>
                         <Textarea
                             name='description'
@@ -151,7 +151,7 @@ export default function Edit({ categories, product }) {
                             value={data.description}
                         />
                     </div>
-                    <div className='col-span-12 md:col-span-6'>
+                    {/*<div className='col-span-12 md:col-span-6'>
                         <Input
                             type={'number'}
                             label={'Harga Beli'}
@@ -161,7 +161,7 @@ export default function Edit({ categories, product }) {
                             placeholder={'Harga beli produk'}
                             min={0}
                         />
-                    </div>
+                    </div>*/}
                     <div className='col-span-12 md:col-span-6'>
                         <Input
                             type={'number'}
@@ -174,7 +174,7 @@ export default function Edit({ categories, product }) {
                         />
                     </div>
                 </div>
-                {/*
+                
                 <div className='mb-4 flex flex-col md:flex-row justify-between gap-4'>
                     <div className=''>
                         <InputSelect
@@ -229,7 +229,7 @@ export default function Edit({ categories, product }) {
                     </div>
                 </div>
                 <div className='mb-4 flex flex-col md:flex-row gap-4'>
-                    <div className='w-full md:w-1/2'>
+                    {/*<div className='w-full md:w-1/2'>
                         <Input
                             type={'number'}
                             label={'Stok'}
@@ -237,8 +237,8 @@ export default function Edit({ categories, product }) {
                             onChange={e => setData('stock', e.target.value)}
                             errors={errors.stock}
                         />
-                    </div>
-                </div> */}
+                    </div>*/}
+                </div> 
             </Card>
         </>
     )

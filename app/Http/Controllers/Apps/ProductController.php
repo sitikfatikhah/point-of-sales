@@ -11,146 +11,126 @@ use Illuminate\Support\Facades\Storage;
 
 class ProductController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
-    public function index()
+    public function index(Request $request)
     {
-        //get products
-        $products = Product::when(request()->search, function ($products) {
-            $products = $products->where('title', 'like', '%' . request()->search . '%');
-        })->with('category')->latest()->paginate(5);
+        $filters = $request->only([
+            'search',
+            'barcode',
+            'category',
+            'date_from',
+            'date_to',
+            'per_page',
+        ]);
 
-        //return inertia
+        $perPage = (int) ($filters['per_page'] ?? 10);
+
+            if (!in_array($perPage, [5, 10, 25, 50, 100], true)) {
+                $perPage = 10;
+            }
+
+        $products = Product::query()
+            ->with('category')
+            ->when($filters['search'] ?? null, function ($q, $search) {
+
+                $search = trim($search);
+
+                $q->where(function ($query) use ($search) {
+
+                    if (ctype_digit($search) && strlen($search) >= 6) {
+                        $query->orWhere('barcode', $search);
+                    }
+
+                    $query->orWhere('barcode', 'like', "%{$search}%")
+                        ->orWhere('title', 'like', "%{$search}%") // ✅ FIX CONSISTENT
+                        ->orWhere('description', 'like', "%{$search}%")
+                        ->orWhereHas('category', function ($q) use ($search) {
+                            $q->where('name', 'like', "%{$search}%");
+                        });
+                });
+            })
+
+            ->when($filters['category'] ?? null, function ($q, $category) {
+                if (is_numeric($category)) {
+                    $q->where('category_id', $category);
+                }
+            })
+
+            ->when($filters['date_from'] ?? null, fn ($q, $date) =>
+                $q->whereDate('created_at', '>=', $date)
+            )
+
+            ->when($filters['date_to'] ?? null, fn ($q, $date) =>
+                $q->whereDate('created_at', '<=', $date)
+            )
+
+            ->latest()
+            ->paginate($perPage)
+            ->withQueryString();
+
         return Inertia::render('Dashboard/Products/Index', [
             'products' => $products,
+            'filters' => array_merge($filters, [
+                'per_page' => (string) $perPage,
+            ]),
         ]);
     }
 
-    /**
-     * Show the form for creating a new resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
     public function create()
     {
-        //get categories
-        $categories = Category::all();
-
-        //return inertia
         return Inertia::render('Dashboard/Products/Create', [
-            'categories' => $categories
+            'categories' => Category::orderBy('name')->get(),
         ]);
     }
 
-    /**
-     * Store a newly created resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\Response
-     */
     public function store(Request $request)
     {
-        /**
-         * validate
-         */
-        $request->validate([
+        $data = $request->validate([
             'barcode' => 'required|unique:products,barcode',
             'title' => 'required',
             'description' => 'required',
-            'category_id' => 'required',
-            'buy_price' => 'required',
+            'category_id' => 'required|numeric',
             'sell_price' => 'required',
-            'stock' => 'required',
             'image' => 'nullable|image|mimes:jpeg,jpg,png|max:2048',
         ]);
-        $imageName = null;
-        //upload image
-        if (request()->hasFile('image')) {
+
+        if ($request->hasFile('image')) {
             $image = $request->file('image');
             $image->storeAs('public/products', $image->hashName());
-            $imageName = $image->hashName();
+            $data['image'] = $image->hashName();
         }
 
-        //create product
-        Product::create([
-            'image' => $imageName,
-            'barcode' => $request->barcode,
-            'title' => $request->title,
-            'description' => $request->description,
-            'category_id' => $request->category_id,
-            'buy_price' => $request->buy_price,
-            'sell_price' => $request->sell_price,
-            'stock' => $request->stock,
-        ]);
+        Product::create($data);
 
-        //redirect
         return to_route('products.index');
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
     public function edit(Product $product)
     {
-        //get categories
-        $categories = Category::all();
-
         return Inertia::render('Dashboard/Products/Edit', [
             'product' => $product,
-            'categories' => $categories
+            'categories' => Category::orderBy('name')->get(),
         ]);
     }
 
-    /**
-     * Update the specified resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
     public function update(Request $request, Product $product)
     {
-        /**
-         * validate
-         */
-        $request->validate([
+        $data = $request->validate([
             'barcode' => 'required|unique:products,barcode,' . $product->id,
             'title' => 'required',
             'description' => 'required',
-            'category_id' => 'required',
-            'buy_price' => 'required',
+            'category_id' => 'required|numeric',
             'sell_price' => 'required',
-            'stock' => 'required',
             'image' => 'nullable|image|mimes:jpeg,jpg,png|max:2048',
         ]);
 
-        $data = [
-            'barcode' => $request->barcode,
-            'title' => $request->title,
-            'description' => $request->description,
-            'category_id' => $request->category_id,
-            'buy_price' => $request->buy_price,
-            'sell_price' => $request->sell_price,
-            'stock' => $request->stock,
-        ];
-
-        //check image update
         if ($request->hasFile('image')) {
 
-            //remove old image
             if ($product->image) {
-                Storage::disk('local')->delete('public/products/' . basename($product->image));
+                Storage::disk('local')->delete('public/products/' . $product->image);
             }
-            //upload new image
+
             $image = $request->file('image');
             $image->storeAs('public/products', $image->hashName());
-
             $data['image'] = $image->hashName();
         }
 
@@ -159,24 +139,14 @@ class ProductController extends Controller
         return to_route('products.index');
     }
 
-    /**
-     * Remove the specified resource from storage.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function destroy($id)
+    public function destroy(Product $product)
     {
-        //find by ID
-        $product = Product::findOrFail($id);
+        if ($product->image) {
+            Storage::disk('local')->delete('public/products/' . $product->image);
+        }
 
-        //remove image
-        Storage::disk('local')->delete('public/products/' . basename($product->image));
-
-        //delete
         $product->delete();
 
-        //redirect
         return back();
     }
 }

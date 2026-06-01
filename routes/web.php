@@ -95,6 +95,7 @@ Route::group(['prefix' => 'dashboard', 'middleware' => ['auth']], function () {
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
+    // PURCHASE (HALAMAN)
     Route::get('/purchase', [PurchaseController::class, 'index'])->name('purchase.index');
     Route::get('/purchase/create', [PurchaseController::class, 'create'])->name('purchase.create');
     Route::post('/purchase', [PurchaseController::class, 'store'])->name('purchase.store');
@@ -102,6 +103,11 @@ Route::group(['prefix' => 'dashboard', 'middleware' => ['auth']], function () {
     Route::get('/purchase/{purchase}/edit', [PurchaseController::class, 'edit'])->name('purchase.edit');
     Route::put('/purchase/{purchase}', [PurchaseController::class, 'update'])->name('purchase.update');
     Route::delete('/purchase/{purchase}', [PurchaseController::class, 'destroy'])->name('purchase.destroy');
+
+    // PURCHASE ITEMS (API / AJAX ONLY)
+    Route::post('/purchase-items', [PurchaseItemController::class, 'store'])->name('purchase-items.store');
+    Route::put('/purchase-items/{purchaseItem}', [PurchaseItemController::class, 'update'])->name('purchase-items.update');
+    Route::delete('/purchase-items/{purchaseItem}', [PurchaseItemController::class, 'destroy'])->name('purchase-items.destroy');
 
     // Inventory Adjustments
     Route::get('/inventory-adjustments', [InventoryAdjustmentController::class, 'index'])->name('inventory-adjustments.index');
