@@ -138,6 +138,8 @@ class InventoryController extends Controller
                 // TOTAL REAL PENJUALAN
                 $product->total_sold = TransactionDetail::where('product_id', $id)
                     ->sum('quantity');
+                
+                $product->current_stock = StockMovement::getCurrentStock($id);
 
                 $movementSummary = [
                     'total_in' => (float) StockMovement::where('product_id', $id)
@@ -150,7 +152,7 @@ class InventoryController extends Controller
                             ->sum('quantity')
                     ),
 
-                    'current_stock' => (float) ($product->stock ?? 0),
+                    'current_stock' => (float) StockMovement::getCurrentStock($id),
                 ];
 
                 return response()->json([

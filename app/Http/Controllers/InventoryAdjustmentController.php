@@ -98,13 +98,17 @@ class InventoryAdjustmentController extends Controller
      */
     public function create()
     {
-        $products = Product::with('inventory')
-            ->select('id', 'title', 'barcode', 'stock')
+        $products = Product::select(
+                'id',
+                'title',
+                'barcode'
+            )
             ->orderBy('title')
             ->get()
             ->map(function ($product) {
-                // Tambahkan current_stock dari StockMovement
-                $product->current_stock = StockMovement::getCurrentStock($product->id);
+                $product->current_stock =
+                    StockMovement::getCurrentStock($product->id);
+
                 return $product;
             });
 
@@ -168,11 +172,15 @@ class InventoryAdjustmentController extends Controller
     {
         $inventoryAdjustment->load([
             'product' => function ($query) {
-                $query->with(['category', 'inventory']);
+                $query->with('category');
             },
             'user',
             'stockMovement',
         ]);
+        $inventoryAdjustment->product->current_stock =
+            StockMovement::getCurrentStock(
+                $inventoryAdjustment->product_id
+            );
 
         // Get other adjustments for the same product (recent 10)
         $relatedAdjustments = InventoryAdjustment::forProduct($inventoryAdjustment->product_id)
@@ -202,7 +210,10 @@ class InventoryAdjustmentController extends Controller
      */
     public function productHistory(Product $product, Request $request)
     {
-        $product->load(['category', 'inventory']);
+        $product->load('category');
+
+        $product->current_stock =
+            StockMovement::getCurrentStock($product->id);
 
         // Query dari StockMovement untuk semua pergerakan
         $query = StockMovement::forProduct($product->id)
@@ -231,7 +242,7 @@ class InventoryAdjustmentController extends Controller
                 ->sum('quantity')),
             'current_stock' => StockMovement::getCurrentStock($product->id),
             'average_buy_price' => StockMovement::getAverageBuyPrice($product->id),
-            'inventory_stock' => optional($product->inventory)->quantity ?? 0,
+            // 'inventory_stock' => optional($product->inventory)->quantity ?? 0,
         ];
 
         return Inertia::render('InventoryAdjustment/ProductHistory', [

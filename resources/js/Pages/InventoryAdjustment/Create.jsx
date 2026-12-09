@@ -75,7 +75,11 @@ export default function Create({ products, types }) {
                 toast.error(errors.error || "Gagal menyimpan adjustment");
             },
         });
+
+
     };
+
+    const currentStock = selectedProduct?.current_stock ?? 0;
 
     return (
         <DashboardLayout>
@@ -155,10 +159,7 @@ export default function Create({ products, types }) {
                                                                     </p>
                                                                 </div>
                                                                 <span className="text-sm text-slate-500">
-                                                                    Stok:{" "}
-                                                                    {product.stock?.toLocaleString(
-                                                                        "id-ID"
-                                                                    ) || 0}
+                                                                    Stok: {currentStock.toLocaleString("id-ID") || 0}
                                                                 </span>
                                                             </button>
                                                         )
@@ -334,12 +335,12 @@ export default function Create({ products, types }) {
                                                 Stok Saat Ini
                                             </p>
                                             <p className="text-2xl font-bold text-blue-600 dark:text-blue-400">
-                                                {selectedProduct.stock?.toLocaleString(
+                                                {currentStock.toLocaleString(
                                                     "id-ID"
                                                 ) || 0}
                                             </p>
                                         </div>
-                                        {selectedProduct.inventory && (
+                                        {/* {selectedProduct.inventory && (
                                             <div>
                                                 <p className="text-sm text-slate-500 dark:text-slate-400">
                                                     Stok di Inventory
@@ -350,7 +351,7 @@ export default function Create({ products, types }) {
                                                     ) || 0}
                                                 </p>
                                             </div>
-                                        )}
+                                        )} */}
                                     </div>
 
                                     {/* Preview */}
@@ -365,7 +366,7 @@ export default function Create({ products, types }) {
                                                         Sebelum
                                                     </span>
                                                     <span className="font-medium text-slate-800 dark:text-white">
-                                                        {selectedProduct.stock?.toLocaleString(
+                                                        {currentStock.toLocaleString(
                                                             "id-ID"
                                                         ) || 0}
                                                     </span>
@@ -411,31 +412,17 @@ export default function Create({ products, types }) {
                                                     </span>
                                                     <span className="text-lg font-bold text-blue-600 dark:text-blue-400">
                                                         {data.type === "correction"
-                                                            ? parseFloat(
-                                                                  data.quantity
-                                                              ).toLocaleString(
-                                                                  "id-ID"
-                                                              )
+                                                            ? Number(data.quantity || 0).toLocaleString("id-ID")
                                                             : data.type === "adjustment_in" || data.type === "return"
                                                             ? (
-                                                                  (selectedProduct.stock ||
-                                                                      0) +
-                                                                  parseFloat(
-                                                                      data.quantity
-                                                                  )
-                                                              ).toLocaleString(
-                                                                  "id-ID"
-                                                              )
+                                                                currentStock +
+                                                                Number(data.quantity || 0)
+                                                            ).toLocaleString("id-ID")
                                                             : Math.max(
-                                                                  0,
-                                                                  (selectedProduct.stock ||
-                                                                      0) -
-                                                                      parseFloat(
-                                                                          data.quantity
-                                                                      )
-                                                              ).toLocaleString(
-                                                                  "id-ID"
-                                                              )}
+                                                                0,
+                                                                currentStock -
+                                                                    Number(data.quantity || 0)
+                                                            ).toLocaleString("id-ID")}
                                                     </span>
                                                 </div>
                                             </div>

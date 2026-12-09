@@ -87,19 +87,25 @@ class TransactionController extends Controller
             ]);
         }
 
-        // Filter hanya produk dengan stok > 0
-        $products = Product::where('stock', '>', 0)
+        $products = Product::query()
+            ->with('inventory')
             ->where(function ($q) use ($query) {
                 $q->where('barcode', 'like', "%{$query}%")
-                  ->orWhere('title', 'like', "%{$query}%");
+                ->orWhere('title', 'like', "%{$query}%");
             })
-            ->select('id', 'barcode', 'title', 'sell_price', 'stock')
+            ->whereHas('inventory', function ($q) {
+                $q->where('quantity', '>', 0);
+            })
             ->limit(10)
             ->get()
             ->map(function ($product) {
-                // Tambahkan current_stock dari StockMovement
-                $product->current_stock = StockMovement::getCurrentStock($product->id);
-                return $product;
+                return [
+                    'id' => $product->id,
+                    'barcode' => $product->barcode,
+                    'title' => $product->title,
+                    'sell_price' => $product->sell_price,
+                    'stock' => $product->inventory?->quantity ?? 0,
+                ];
             });
 
         return response()->json([

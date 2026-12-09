@@ -5,6 +5,7 @@ namespace Tests\Feature\Transactions;
 use App\Models\Cart;
 use App\Models\Category;
 use App\Models\Customer;
+use App\Models\Inventory;
 use App\Models\Product;
 use App\Models\PaymentSetting;
 use App\Models\StockMovement;
@@ -93,7 +94,7 @@ class TransactionFlowTest extends TestCase
         $this->assertSame($expectedProfit, (int) $profit->total);
 
         $this->assertDatabaseMissing('carts', ['id' => $cart->id]);
-        $this->assertSame($product->stock - $quantity, $product->fresh()->stock);
+        $this->assertEquals(23, StockMovement::getCurrentStock($product->id));
     }
 
     public function test_cashier_can_view_invoice_page_after_transaction(): void
@@ -224,7 +225,13 @@ class TransactionFlowTest extends TestCase
             'description' => 'Deskripsi produk uji.',
             'buy_price' => 45000,
             'sell_price' => 60000,
-            'stock' => 25,
+            // 'stock' => 25,
+        ]);
+
+        Inventory::create([
+            'product_id' => $product->id,
+            'barcode' => $product->barcode,
+            'quantity' => 25,
         ]);
 
         // Create initial stock movement for stock validation to work
